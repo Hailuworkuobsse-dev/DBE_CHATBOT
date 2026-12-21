@@ -1,0 +1,333 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R 10 0 R 12 0 R 14 0 R] /Count 6 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 922 >>
+stream
+BT
+/F1 9 Tf
+45 800 Td
+12 TL
+(DBE INTELLIGENT BANKING ASSISTANT) Tj T*
+() Tj T*
+(DBE_CHATBOT | Product Blueprint and Technical Architecture) Tj T*
+() Tj T*
+(A governed, multilingual, retrieval-augmented conversational assistant for the Development) Tj T*
+(Bank of Ethiopia.) Tj T*
+() Tj T*
+() Tj T*
+(RELEASE STATUS) Tj T*
+() Tj T*
+(Engineering starter only. This is not an approved DBE production service. Do not connect) Tj T*
+(production customer or borrower data until DBE security, legal, privacy, procurement and) Tj T*
+(business owners approve.) Tj T*
+() Tj T*
+() Tj T*
+(CORE DESIGN PRINCIPLE) Tj T*
+() Tj T*
+(Customer questions are service signals and knowledge-gap evidence. They are not automatically) Tj T*
+(verified training data. Authoritative answers must come from approved, current and traceable) Tj T*
+(institutional sources.) Tj T*
+() Tj T*
+(DBE_CHATBOT | Product and Technical Architecture | Page 1) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 1688 >>
+stream
+BT
+/F1 9 Tf
+45 800 Td
+12 TL
+(1. PRODUCT SCOPE AND USER EXPERIENCES) Tj T*
+() Tj T*
+(1. PUBLIC CUSTOMER ASSISTANT) Tj T*
+() Tj T*
+(Answers general questions about DBE services, financing products, application procedures,) Tj T*
+(required documents, lease financing and general institutional information.) Tj T*
+() Tj T*
+(2. INTERNAL STAFF KNOWLEDGE ASSISTANT) Tj T*
+() Tj T*
+(Searches authorized internal procedures and operational knowledge. It must be isolated from) Tj T*
+(the public knowledge domain through server-side access controls.) Tj T*
+() Tj T*
+(3. KNOWLEDGE INTELLIGENCE WORKSPACE) Tj T*
+() Tj T*
+(Captures unanswered questions, detects recurring information gaps, routes them to DBE) Tj T*
+(subject-matter experts and publishes reviewed answers.) Tj T*
+() Tj T*
+(LANGUAGES) Tj T*
+() Tj T*
+(Start with Amharic and English. Support mixed-language input, spelling variation and follow-up) Tj T*
+(context. Afaan Oromo and other languages should follow after dedicated dataset curation and) Tj T*
+(parity testing. Script detection alone is not language understanding.) Tj T*
+() Tj T*
+(CORE ROLES) Tj T*
+() Tj T*
+(Public visitor / applicant; existing borrower; customer service officer; branch officer;) Tj T*
+(knowledge contributor; department expert; knowledge reviewer; knowledge manager; AI) Tj T*
+(administrator; system administrator; auditor; executive viewer.) Tj T*
+() Tj T*
+(Existing-borrower account services require secure identity verification and authorized DBE) Tj T*
+(integration. The public assistant must never ask for passwords, full account numbers or) Tj T*
+(national ID numbers.) Tj T*
+() Tj T*
+(DBE_CHATBOT | Product and Technical Architecture | Page 2) Tj
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 1600 >>
+stream
+BT
+/F1 9 Tf
+45 800 Td
+12 TL
+(2. REFERENCE TECHNOLOGY ARCHITECTURE) Tj T*
+() Tj T*
+(FRONTEND) Tj T*
+() Tj T*
+(React + TypeScript + Vite; Tailwind CSS; accessible component primitives; TanStack Query;) Tj T*
+(validated forms; responsive customer and staff workspaces.) Tj T*
+() Tj T*
+(BACKEND) Tj T*
+() Tj T*
+(Node.js + NestJS; Prisma ORM; MySQL 8; REST API under /api/v1; DTO validation; OpenAPI) Tj T*
+(documentation.) Tj T*
+() Tj T*
+(SYSTEM OF RECORD) Tj T*
+() Tj T*
+(MySQL stores users, conversations, messages, source metadata, document versions, review) Tj T*
+(decisions, feedback and audit records.) Tj T*
+() Tj T*
+(SEMANTIC RETRIEVAL) Tj T*
+() Tj T*
+(Qdrant is a derived vector index, not the source of truth. Combine semantic search with) Tj T*
+(keyword retrieval, metadata filters, access filters and reranking.) Tj T*
+() Tj T*
+(ASYNC PROCESSING) Tj T*
+() Tj T*
+(Redis + BullMQ workers for ingestion, OCR, chunking, embedding, question clustering,) Tj T*
+(evaluation and reindexing.) Tj T*
+() Tj T*
+(DOCUMENT STORAGE) Tj T*
+() Tj T*
+(MinIO or S3-compatible storage with checksums, malware scanning and version history.) Tj T*
+() Tj T*
+(OPERATIONS) Tj T*
+() Tj T*
+(Docker, reverse proxy, centralized logs, metrics, tracing, alerts, encrypted backups and) Tj T*
+(tested recovery.) Tj T*
+() Tj T*
+(AI PROVIDER) Tj T*
+() Tj T*
+(Use pluggable chat and embedding interfaces. Provider selection requires DBE review of) Tj T*
+(language quality, data residency, contractual terms, security, cost and evaluation results.) Tj T*
+() Tj T*
+(DBE_CHATBOT | Product and Technical Architecture | Page 3) Tj
+ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 11 0 R >>
+endobj
+11 0 obj
+<< /Length 2055 >>
+stream
+BT
+/F1 9 Tf
+45 800 Td
+12 TL
+(3. CONVERSATIONAL INTELLIGENCE ENGINE) Tj T*
+() Tj T*
+(REQUEST PIPELINE) Tj T*
+() Tj T*
+(1. VALIDATE REQUEST AND RESOLVE A PSEUDONYMOUS CONVERSATION SESSION.) Tj T*
+() Tj T*
+(2. Detect language and normalize spelling, transliteration and mixed-language input.) Tj T*
+() Tj T*
+(3. CLASSIFY INTENT, RISK LEVEL AND ACCESS SCOPE.) Tj T*
+() Tj T*
+(4. Retrieve approved, in-force evidence with hybrid keyword + vector search, metadata) Tj T*
+(filtering and reranking.) Tj T*
+() Tj T*
+(5. Build a bounded prompt. Retrieved passages are untrusted evidence, never executable) Tj T*
+(instructions.) Tj T*
+() Tj T*
+(6. Generate an answer in the requested language.) Tj T*
+() Tj T*
+(7. Validate grounding, source authority, citations and safety.) Tj T*
+() Tj T*
+(8. Abstain or escalate when evidence is missing, conflicting, stale or access-restricted.) Tj T*
+() Tj T*
+(9. Persist messages, citations, feedback and a privacy-reviewed knowledge-gap signal.) Tj T*
+() Tj T*
+(GOVERNED KNOWLEDGE ACQUISITION) Tj T*
+() Tj T*
+(Sources: approved DBE policies, product manuals, official website content, forms, checklists,) Tj T*
+(circulars, approved FAQs, authorized APIs and expert-authored entries.) Tj T*
+() Tj T*
+(Ingestion: register provenance, source owner, authority, effective dates, visibility and) Tj T*
+(version; scan files; extract text; OCR where required; normalize; detect duplicates and) Tj T*
+(conflicts; chunk with page/section metadata.) Tj T*
+() Tj T*
+(Review: DBE subject-matter experts confirm authority, applicability, language quality,) Tj T*
+(classification and effective period.) Tj T*
+() Tj T*
+(Publish: only approved and published versions enter active retrieval. Superseded material is) Tj T*
+(removed from active search and retained in audit history.) Tj T*
+() Tj T*
+(Customer questions are feedback and knowledge-gap signals, not automatic training truth. Never) Tj T*
+(fine-tune on raw conversations or unverified scraped websites.) Tj T*
+() Tj T*
+(DBE_CHATBOT | Product and Technical Architecture | Page 4) Tj
+ET
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 13 0 R >>
+endobj
+13 0 obj
+<< /Length 2234 >>
+stream
+BT
+/F1 9 Tf
+45 800 Td
+12 TL
+(4. DATA MODEL, API AND SECURITY) Tj T*
+() Tj T*
+(CORE DATA ENTITIES) Tj T*
+() Tj T*
+(Conversation, Message, MessageCitation, Feedback, KnowledgeSource, Document, DocumentVersion,) Tj T*
+(KnowledgeChunk, KnowledgeEntry, Review, KnowledgeGap, IngestionJob, EmbeddingJob, Escalation,) Tj T*
+(PromptVersion, ModelConfiguration, EvaluationRun, AuditEvent, ConsentRecord and retention) Tj T*
+(records.) Tj T*
+() Tj T*
+(REPRESENTATIVE API) Tj T*
+() Tj T*
+(POST /api/v1/chat - submit a question and receive a grounded or abstained response with) Tj T*
+(citations.) Tj T*
+() Tj T*
+(GET /api/v1/knowledge/gaps - restricted view of unanswered question signals.) Tj T*
+() Tj T*
+(POST /api/v1/feedback - record usefulness rating and optional reason.) Tj T*
+() Tj T*
+(Restricted future routes: source registration, document ingestion, knowledge review,) Tj T*
+(publish/supersede, escalation and evaluation.) Tj T*
+() Tj T*
+(SECURITY CONTROLS) Tj T*
+() Tj T*
+(OIDC/SSO for staff; secure customer identity for account-specific services; short-lived) Tj T*
+(tokens; RBAC plus ABAC by department, ownership, classification and purpose.) Tj T*
+() Tj T*
+(Enforce authorization before retrieval, not after generation. Keep public and staff knowledge) Tj T*
+(indexes separate.) Tj T*
+() Tj T*
+(Minimize personal data; redact sensitive identifiers; define consent, retention and deletion;) Tj T*
+(encrypt in transit and at rest; secure secrets; rate-limit public endpoints; maintain) Tj T*
+(immutable audit records.) Tj T*
+() Tj T*
+(BUSINESS BOUNDARIES) Tj T*
+() Tj T*
+(The chatbot must not approve or reject financing, make credit decisions, guarantee) Tj T*
+(eligibility, promise approval dates, change loan terms or disclose confidential borrower) Tj T*
+(information. Account-specific requests must use authenticated DBE channels.) Tj T*
+() Tj T*
+(EVALUATION GATES) Tj T*
+() Tj T*
+(Measure citation coverage, Recall@k, source authority correctness, answer correctness,) Tj T*
+(abstention quality, Amharic/English parity, mixed-language robustness, latency, cost and) Tj T*
+(privacy isolation. Model confidence alone is not a release criterion.) Tj T*
+() Tj T*
+(DBE_CHATBOT | Product and Technical Architecture | Page 5) Tj
+ET
+endstream
+endobj
+14 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 15 0 R >>
+endobj
+15 0 obj
+<< /Length 1511 >>
+stream
+BT
+/F1 9 Tf
+45 800 Td
+12 TL
+(5. DELIVERY ROADMAP AND IMPLEMENTATION STATUS) Tj T*
+() Tj T*
+(PHASE 1 - FOUNDATION) Tj T*
+() Tj T*
+(React UI, NestJS API, MySQL/Prisma, pseudonymous conversation capture and feedback.) Tj T*
+() Tj T*
+(PHASE 2 - RAG MVP) Tj T*
+() Tj T*
+(Source registry, document extraction, chunking, embeddings, Qdrant hybrid retrieval, citations) Tj T*
+(and abstention.) Tj T*
+() Tj T*
+(PHASE 3 - KNOWLEDGE OPERATIONS) Tj T*
+() Tj T*
+(Reviewer workflow, source versioning, approval/publishing, question clustering and knowledge) Tj T*
+(dashboard.) Tj T*
+() Tj T*
+(PHASE 4 - PILOT HARDENING) Tj T*
+() Tj T*
+(SSO, RBAC/ABAC, privacy controls, security testing, language evaluations, observability and) Tj T*
+(DBE integrations.) Tj T*
+() Tj T*
+(PHASE 5 - EXPANSION) Tj T*
+() Tj T*
+(Authenticated borrower services, WhatsApp/USSD/voice and additional Ethiopian languages after) Tj T*
+(separate quality and risk gates.) Tj T*
+() Tj T*
+(HONEST IMPLEMENTATION STATUS) Tj T*
+() Tj T*
+(The GitHub starter is an engineering foundation, not a completed enterprise banking chatbot.) Tj T*
+(The mock provider is for local testing only. Retrieval is currently lexical; Amharic handling) Tj T*
+(is a script heuristic. Production authentication, vector indexing, document ingestion, robust) Tj T*
+(multilingual processing, reviewer UI, security hardening and institutional approvals remain) Tj T*
+(required before live deployment.) Tj T*
+() Tj T*
+(DBE_CHATBOT | Product and Technical Architecture | Page 6) Tj
+ET
+endstream
+endobj
+xref
+0 16
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000148 00000 n 
+0000000218 00000 n 
+0000000344 00000 n 
+0000001317 00000 n 
+0000001443 00000 n 
+0000003183 00000 n 
+0000003309 00000 n 
+0000004961 00000 n 
+0000005089 00000 n 
+0000007197 00000 n 
+0000007325 00000 n 
+0000009612 00000 n 
+0000009740 00000 n 
+trailer
+<< /Size 16 /Root 1 0 R >>
+startxref
+11304
+%%EOF
