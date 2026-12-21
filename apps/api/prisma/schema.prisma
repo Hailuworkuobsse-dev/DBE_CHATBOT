@@ -7,33 +7,66 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum ConversationChannel { WEB MOBILE WHATSAPP USSD STAFF }
-enum MessageRole { USER ASSISTANT SYSTEM }
-enum KnowledgeStatus { DRAFT IN_REVIEW APPROVED PUBLISHED REJECTED ARCHIVED }
-enum SourceStatus { PENDING VERIFIED REJECTED }
-enum Visibility { PUBLIC STAFF_RESTRICTED }
-enum ReviewDecision { APPROVE REJECT REQUEST_CHANGES }
+enum ConversationChannel {
+  WEB
+  MOBILE
+  WHATSAPP
+  USSD
+  STAFF
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum KnowledgeStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  PUBLISHED
+  REJECTED
+  ARCHIVED
+}
+
+enum SourceStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum Visibility {
+  PUBLIC
+  STAFF_RESTRICTED
+}
+
+enum ReviewDecision {
+  APPROVE
+  REJECT
+  REQUEST_CHANGES
+}
 
 model Conversation {
-  id           String   @id @default(cuid())
-  sessionKey   String   @unique
-  channel      ConversationChannel @default(WEB)
-  language     String   @default("en")
-  userRef      String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  messages     Message[]
-  feedback     Feedback[]
+  id         String @id @default(cuid())
+  sessionKey String @unique
+  channel    ConversationChannel @default(WEB)
+  language   String @default("en")
+  userRef    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  messages   Message[]
+  feedback   Feedback[]
 }
 
 model Message {
-  id             String   @id @default(cuid())
+  id             String @id @default(cuid())
   conversationId String
   role           MessageRole
   content        String @db.LongText
   language       String?
   intent         String?
-  status         String   @default("RECEIVED")
+  status         String @default("RECEIVED")
   createdAt      DateTime @default(now())
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   citations      MessageCitation[]
@@ -55,16 +88,16 @@ model KnowledgeSource {
 }
 
 model Document {
-  id          String @id @default(cuid())
-  sourceId    String
-  title       String
-  mimeType    String?
-  checksum    String?
-  version     Int @default(1)
-  visibility  Visibility @default(PUBLIC)
-  createdAt   DateTime @default(now())
-  source      KnowledgeSource @relation(fields: [sourceId], references: [id])
-  chunks      KnowledgeChunk[]
+  id         String @id @default(cuid())
+  sourceId   String
+  title      String
+  mimeType   String?
+  checksum   String?
+  version    Int @default(1)
+  visibility Visibility @default(PUBLIC)
+  createdAt  DateTime @default(now())
+  source     KnowledgeSource @relation(fields: [sourceId], references: [id])
+  chunks     KnowledgeChunk[]
   @@index([sourceId])
 }
 
@@ -150,12 +183,12 @@ model Review {
 }
 
 model AuditEvent {
-  id          String @id @default(cuid())
-  actorRef    String?
-  action      String
-  resource    String
-  resourceId  String?
-  metadata    Json?
-  createdAt   DateTime @default(now())
+  id         String @id @default(cuid())
+  actorRef   String?
+  action     String
+  resource   String
+  resourceId String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
   @@index([resource, resourceId, createdAt])
 }
