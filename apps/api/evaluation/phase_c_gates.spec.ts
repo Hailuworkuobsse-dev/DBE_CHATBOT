@@ -48,6 +48,8 @@ describe('Phase C public pilot gates', () => {
       process.env.AI_BASE_URL = 'https://api.example.com';
       process.env.AI_API_KEY = 'k';
       process.env.AI_CHAT_MODEL = 'm';
+      process.env.AI_EMBEDDING_MODEL = 'test-embedding-model';
+      process.env.QDRANT_URL = 'http://localhost:6333';
       expect(() => assertSafeConfig(baseConfig())).not.toThrow();
     });
 });
