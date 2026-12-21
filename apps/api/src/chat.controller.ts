@@ -6,6 +6,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ChatDto } from './dto';
 import { ChatService } from './chat.service';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
@@ -16,18 +17,22 @@ export class ChatController {
   constructor(private readonly chatService: ChatService) {}
 
   /**
-   * Public chat. In Phase A pilot, STAFF_ONLY_MODE (default in production)
-   * requires authentication even on this route.
+   * Public chat — enabled only when staff-only mode is off.
+   * Phase C: dual flags PUBLIC_PILOT_ENABLED + PUBLIC_PILOT_ACKNOWLEDGED required in production.
    */
   @Post()
-  async chat(@Body() dto: ChatDto, @Req() req: any) {
+  @Throttle({ default: { limit: Number(process.env.PUBLIC_RATE_LIMIT_MAX || 20), ttl: Number(process.env.RATE_LIMIT_TTL_MS || 60_000) } })
+  async chat(@Body() dto: ChatDto) {
     const config = getAppConfig();
     if (config.staffOnlyMode) {
       throw new ForbiddenException(
-        'Public chat is disabled in staff-only pilot mode. Use POST /api/v1/chat/staff with a Bearer token.',
+        'Public chat is disabled. Staff pilot: use POST /api/v1/chat/staff with a Bearer token. To enable public pilot set PUBLIC_PILOT_ENABLED=true and PUBLIC_PILOT_ACKNOWLEDGED=true.',
       );
     }
-    return this.chatService.chat(dto);
+    if (config.isProd && !config.publicPilotEnabled) {
+      throw new ForbiddenException('Public pilot is not enabled on this environment.');
+    }
+    return this.chatService.chat({ ...dto, channel: 'WEB' });
   }
 
   /** Staff chat — authenticated; may include restricted knowledge. */

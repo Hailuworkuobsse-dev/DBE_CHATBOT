@@ -1,6 +1,6 @@
 /**
- * Central runtime configuration and production safety gates for Phase A pilot.
- * Fail fast on unsafe production settings.
+ * Central runtime configuration and production safety gates.
+ * Phase C adds explicit public-pilot readiness controls.
  */
 
 export type AppConfig = {
@@ -12,13 +12,19 @@ export type AppConfig = {
   jwtExpiresIn: string;
   allowPublicRegister: boolean;
   staffOnlyMode: boolean;
+  /** Phase C: explicit opt-in to serve anonymous public chat in production */
+  publicPilotEnabled: boolean;
+  publicPilotAcknowledged: boolean;
   aiProvider: 'mock' | 'openai-compatible';
   allowMockInProd: boolean;
   autoApproveUploads: boolean;
   rateLimitTtlMs: number;
   rateLimitMax: number;
+  publicRateLimitMax: number;
   uploadMaxBytes: number;
   allowedUploadMimes: string[];
+  maxMessageChars: number;
+  redactPiiInLogs: boolean;
   qdrantUrl?: string;
   databaseUrl?: string;
 };
@@ -45,9 +51,16 @@ export function loadAppConfig(): AppConfig {
   const allowPublicRegister =
     process.env.ALLOW_PUBLIC_REGISTER === 'true' || (!isProd && process.env.ALLOW_PUBLIC_REGISTER !== 'false');
 
-  // In production, never auto-approve uploads unless explicitly forced (discouraged).
-  const autoApproveUploads =
-    !isProd && process.env.ALLOW_AUTO_APPROVE_UPLOADS === 'true';
+  const autoApproveUploads = !isProd && process.env.ALLOW_AUTO_APPROVE_UPLOADS === 'true';
+
+  // Phase C: public pilot requires explicit dual flags in production
+  const publicPilotEnabled = process.env.PUBLIC_PILOT_ENABLED === 'true';
+  const publicPilotAcknowledged = process.env.PUBLIC_PILOT_ACKNOWLEDGED === 'true';
+
+  // Staff-only unless public pilot is fully enabled
+  const staffOnlyMode = publicPilotEnabled && publicPilotAcknowledged
+    ? process.env.STAFF_ONLY_MODE === 'true'
+    : process.env.STAFF_ONLY_MODE === 'true' || isProd || process.env.STAFF_ONLY_MODE !== 'false';
 
   const config: AppConfig = {
     nodeEnv,
@@ -60,12 +73,15 @@ export function loadAppConfig(): AppConfig {
     jwtSecret,
     jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
     allowPublicRegister: isProd ? process.env.ALLOW_PUBLIC_REGISTER === 'true' : allowPublicRegister,
-    staffOnlyMode: process.env.STAFF_ONLY_MODE === 'true' || isProd,
+    staffOnlyMode,
+    publicPilotEnabled,
+    publicPilotAcknowledged,
     aiProvider,
     allowMockInProd,
     autoApproveUploads,
     rateLimitTtlMs: Number(process.env.RATE_LIMIT_TTL_MS || 60_000),
     rateLimitMax: Number(process.env.RATE_LIMIT_MAX || (isProd ? 60 : 300)),
+    publicRateLimitMax: Number(process.env.PUBLIC_RATE_LIMIT_MAX || (isProd ? 20 : 120)),
     uploadMaxBytes: Number(process.env.UPLOAD_MAX_BYTES || 15 * 1024 * 1024),
     allowedUploadMimes: (
       process.env.ALLOWED_UPLOAD_MIMES ||
@@ -82,6 +98,8 @@ export function loadAppConfig(): AppConfig {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean),
+    maxMessageChars: Number(process.env.MAX_MESSAGE_CHARS || 4000),
+    redactPiiInLogs: process.env.REDACT_PII_IN_LOGS !== 'false',
     qdrantUrl: process.env.QDRANT_URL,
     databaseUrl: process.env.DATABASE_URL,
   };
@@ -115,8 +133,17 @@ export function assertSafeConfig(config: AppConfig): void {
     throw new Error('[FATAL] DATABASE_URL is required in production.');
   }
 
+  if (config.publicPilotEnabled && !config.publicPilotAcknowledged) {
+    throw new Error(
+      '[FATAL] PUBLIC_PILOT_ENABLED=true requires PUBLIC_PILOT_ACKNOWLEDGED=true (institutional sign-off attestation).',
+    );
+  }
+
+  if (config.publicPilotEnabled && config.publicPilotAcknowledged && config.aiProvider === 'mock' && !config.allowMockInProd) {
+    throw new Error('[FATAL] Public pilot cannot run with mock AI provider.');
+  }
+
   if (config.allowPublicRegister) {
-    // Allowed only if explicitly set; log-level warning is handled by caller.
     // eslint-disable-next-line no-console
     console.warn(
       '[WARN] ALLOW_PUBLIC_REGISTER=true in production — prefer IdP provisioning / admin invite only.',
