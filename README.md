@@ -2,67 +2,88 @@
 
 A governed, retrieval-augmented conversational assistant foundation for the Development Bank of Ethiopia (DBE).
 
-> **Status:** Engineering pilot foundation (v0.2). This is not an officially approved DBE service and must not be connected to production customer or borrower records until DBE security, legal, data-protection, and business owners approve it.
+> **Status:** Phase A internal pilot foundation (v0.3). Not an officially approved DBE service. Do not connect to production customer or borrower records until security, legal, data-protection, and business owners approve.
 
 ## Product scope
 
 - Public customer assistant for financing products, eligibility guidance, application steps, and general institutional information.
 - Staff knowledge assistant for approved internal knowledge (separate authorization boundary).
 - Continuous knowledge intelligence: capture unanswered questions, identify recurring gaps, and route candidate answers to authorized reviewers.
-- Amharic and English first; additional Ethiopian languages can be added after evaluation.
+- Amharic and English first.
+
+## Phase A (current)
+
+Controlled **staff-only pilot** hardening:
+
+| Control | Behavior |
+|--------|----------|
+| Registration | Public register off in production; use `POST /auth/provision` as ADMIN |
+| Chat | `STAFF_ONLY_MODE` blocks anonymous `/chat`; use `/chat/staff` + JWT |
+| Uploads | Review-before-index; no auto-approve in production |
+| Retrieval | Approved + verified + **effective-date** window |
+| AI | Production refuses `mock` unless `ALLOW_MOCK_IN_PROD=true` |
+| Ops | Rate limits, security headers, structured logs, `/health` |
+| Quality | Evaluation tests + GitHub Actions CI |
+| Data | `npm run seed` creates pilot admin/reviewer + **non-official** sample chunks |
+
+See [docs/PHASE_A_PILOT.md](docs/PHASE_A_PILOT.md).
 
 ## Architecture
 
-- `apps/web`: React + TypeScript + Vite + Tailwind customer chat interface and staff knowledge workspace.
-- `apps/api`: NestJS API, Prisma persistence, hybrid RAG orchestration, ingestion, auth, feedback and knowledge-gap capture.
-- MySQL: transactional system of record.
-- Qdrant: semantic vector index; not the source of truth.
-- Redis: queue/cache foundation.
-- LLM/embedding provider: OpenAI-compatible API contract, configured through environment variables.
-- `docs/DBE_CHATBOT_Architecture_and_Product_Design.pdf`: product and technical design.
+- `apps/web` — React + Vite + Tailwind (chat + staff workspace)
+- `apps/api` — NestJS, Prisma, hybrid RAG, ingestion, auth
+- MySQL (source of truth), Qdrant (derived vectors), Redis (foundation)
 
-## What v0.2 implements
-
-1. **Qdrant embeddings + hybrid retrieval** — dense vectors in Qdrant fused with MySQL lexical search (reciprocal rank fusion). Mock embeddings for offline/CI; OpenAI-compatible embeddings when configured.
-2. **PDF / DOCX / Excel ingestion** — upload pipeline extracts text, chunks, stores provenance, and indexes approved chunks.
-3. **Secure authentication + staff permissions** — JWT auth with roles `STAFF`, `REVIEWER`, `ADMIN` and role guards on knowledge/ingestion endpoints.
-4. **Knowledge review & approval dashboard** — staff UI and APIs for gaps, candidate Q&A review, publish, and document verification.
-5. **Amharic–English evaluation dataset + automated tests** — `apps/api/evaluation/` with language detection, intent, abstention, and fusion contract tests (`npm run test:eval` in the API workspace).
-
-## Quick start
-
-1. Copy `.env.example` to `.env` and set provider credentials / `JWT_ACCESS_SECRET`.
-2. Run `docker compose -f infra/docker-compose.yml up -d` (MySQL, Redis, Qdrant).
-3. In `apps/api`:
-   - `npm install`
-   - `npx prisma generate`
-   - `npx prisma migrate dev` (or deploy)
-   - `npm run start:dev`
-4. In `apps/web`:
-   - `npm install`
-   - `npm run dev`
-5. Register a staff user: `POST /api/v1/auth/register` with email, password, displayName, optional role.
-6. Open the web app → **Staff knowledge** to upload documents, review gaps, and publish answers.
-
-### Evaluation
+## Quick start (local pilot)
 
 ```bash
+cp .env.example .env
+# set JWT_ACCESS_SECRET (≥32 chars); leave AI_PROVIDER=mock for local
+
+docker compose -f infra/docker-compose.yml up -d
+
 cd apps/api
-npm test
-# or
-npm run test:eval
+npm install
+npx prisma generate
+npx prisma migrate dev
+npm run seed
+npm run start:dev
+
+# other terminal
+cd apps/web && npm install && npm run dev
 ```
 
-## Non-negotiable governance rules
+1. Open the web app → **Staff knowledge**
+2. Sign in with seeded admin (`admin@dbe.local` / password from `.env`)
+3. Upload docs → **Verify & index** (reviewer/admin)
+4. Return to chat (staff token) and ask questions
 
-1. Customer questions are not training truth. They are feedback and knowledge-gap signals.
-2. External websites and uploaded documents are untrusted until provenance, authority, effective date, and approval are verified.
-3. Only approved, published, in-force knowledge may be used for authoritative customer answers.
-4. Every substantive policy/product answer must cite the supporting source and page/section when available.
-5. If evidence is absent, contradictory, stale, or access-restricted, the assistant must abstain or escalate.
-6. Do not make or imply credit approval/rejection decisions, guarantee eligibility, change loan terms, or expose borrower information.
-7. Public and staff retrieval indexes must be separated by access policy. Authorization filters must be enforced server-side before retrieval.
+Optional vector reindex after Qdrant is up:
 
-## Development caveat
+```bash
+curl -X POST http://localhost:3000/api/v1/ingestion/reindex \
+  -H "Authorization: Bearer <admin_token>"
+```
 
-The starter's `MockAIProvider` / `MockEmbeddingProvider` are deterministic and suitable for local smoke tests and CI. Replace them with a vetted provider adapter, expand evaluation gates, and obtain DBE approval before pilot deployment.
+### Tests / CI
+
+```bash
+cd apps/api && npm test
+```
+
+GitHub Actions runs API evaluation gates and web build on each push to `main`.
+
+## Governance rules (non-negotiable)
+
+1. Customer questions are not training truth.
+2. Uploaded documents are untrusted until verified and approved.
+3. Only approved, published, in-force knowledge may answer authoritatively.
+4. Cite sources; abstain when evidence is missing or stale.
+5. No credit decisions, eligibility guarantees, or borrower data exposure.
+6. Authorization filters apply **before** retrieval.
+
+## Roadmap
+
+- **Phase A (done in repo):** staff-only pilot controls, health/logging/rate limits, effective dates, CI, seed.
+- **Phase B:** SSO/OIDC, async ingestion + object storage, stronger ABAC, grounding validator, Amharic quality program.
+- **Phase C:** public pilot after institutional sign-off.
