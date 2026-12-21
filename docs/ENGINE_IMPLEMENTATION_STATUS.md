@@ -1,38 +1,31 @@
 # Implementation status
 
-## Included (v0.3 / Phase A pilot)
+## Included (v0.4 / Phase B)
 
-- React chat interface with English/Amharic selector and responsive layout.
-- Staff knowledge workspace (login, gaps, review queue, document upload).
-- **Staff-only pilot mode** (default in production): public `/chat` disabled; web uses `/chat/staff` with Bearer token.
-- NestJS chat endpoint and request validation.
-- Prisma data model for users, conversations, messages, sources, documents, chunks, citations, feedback, knowledge gaps, reviews, ingestion jobs, and audit events.
-- JWT authentication with role-based access (`STAFF`, `REVIEWER`, `ADMIN`).
-- Public registration can be disabled; **ADMIN provision** endpoint for controlled user creation.
-- Hybrid retrieval: MySQL lexical + Qdrant dense vectors with reciprocal rank fusion.
-- **Effective-date filters** on knowledge sources during retrieval.
-- **Review-before-index**: production blocks upload auto-approve.
-- Embedding provider abstraction (mock + OpenAI-compatible) with **production refuse-mock** guard.
-- PDF, DOCX, Excel/CSV text extraction, chunking, hardened MIME/extension checks.
-- Knowledge review workflow: submit → review → approve/reject → publish.
-- Document verify-and-index path for uploaded files.
-- Rate limiting (`@nestjs/throttler`), security headers, structured HTTP logs with request IDs.
-- Health/readiness endpoints.
-- Pilot seed script (admin/reviewer + sample approved EN/AM chunks).
-- Evaluation dataset, Phase A safety gate tests, GitHub Actions CI.
-- Local MySQL, Redis and Qdrant Docker services.
+### Phase A (retained)
+- Staff-only pilot mode, registration lockdown, production config guards
+- Rate limiting, security headers, structured logs, health endpoints
+- Effective-date retrieval filters, review-before-index
+- Pilot seed + CI evaluation gates
 
-## Not yet implemented / Phase B+
+### Phase B (new)
+- **MinIO/S3 object storage** for uploaded originals (`storageKey` on documents)
+- **BullMQ async ingestion** with job status APIs (`QUEUED` → `PROCESSING` → `COMPLETED|FAILED`)
+- **OIDC scaffolding** (login/callback/JIT provision) alongside local JWT
+- **ABAC retrieval scope** (visibility + optional department filter via `DEPT_ABAC`)
+- **Grounding validator + score reranking** (overlap check, forbidden commitment patterns)
+- **Amharic quality helpers** (script detection, mixed-query expansion, privacy risk score)
+- Human-label schema for EN/AM evaluation program
+- Backup/DR runbook and security checklist docs
 
-- Production SSO / OIDC (current auth is local JWT + admin provision).
-- Full department-level ABAC on every query path.
-- OCR for scanned PDFs, malware scanning, object storage (MinIO/S3).
-- BullMQ workers for async ingestion at scale.
-- Advanced Amharic normalization and morphology.
-- Cross-encoder reranking and strict citation-level answer validation.
-- Full observability (Prometheus/OTel), formal red-team privacy tests.
-- Official DBE systems integration and deployment hardening.
+## Not yet implemented / Phase C+
+
+- Production SSO hardening (PKCE, private key JWT, session revocation list)
+- Dedicated worker deployment (currently in-process BullMQ worker)
+- OCR, antivirus appliance, cross-encoder rerank
+- Full OpenTelemetry metrics/traces export
+- Public pilot after institutional sign-off
 
 ## Honest release position
 
-Phase A is a **controlled internal pilot foundation**. Seed knowledge is synthetic and non-official. Do not expose to the public internet or connect to borrower systems until institutional security, legal, and business owners approve.
+Phase B is **hardened internal pilot** infrastructure. It is not a completed enterprise banking assistant. Seed/sample knowledge is non-official. Connect OIDC, approved models, and real reviewed corpus before wider staff rollout.
