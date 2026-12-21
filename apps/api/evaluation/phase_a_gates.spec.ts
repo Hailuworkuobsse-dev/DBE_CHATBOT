@@ -61,6 +61,8 @@ describe('Phase A production safety gates', () => {
     process.env.AI_BASE_URL = 'https://api.example.com';
     process.env.AI_API_KEY = 'test-key';
     process.env.AI_CHAT_MODEL = 'test-model';
+    process.env.AI_EMBEDDING_MODEL = 'test-embedding-model';
+    process.env.QDRANT_URL = 'http://localhost:6333';
     expect(() => assertSafeConfig(baseConfig())).not.toThrow();
   });
 });
