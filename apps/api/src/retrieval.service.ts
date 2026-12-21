@@ -3,8 +3,10 @@ import { PrismaService } from './prisma.service';
 import { Evidence } from './providers/ai.provider';
 import { EmbeddingProvider } from './providers/embedding.provider';
 import { QdrantService } from './qdrant.service';
+import { AccessPrincipal, resolveRetrievalScope, RetrievalScope } from './auth/abac';
+import { expandMixedQuery, normalizeQuery } from './language/amharic.normalize';
 
-/** Hybrid retrieval: MySQL lexical + Qdrant dense vectors with score fusion and effective-date filters. */
+/** Hybrid retrieval with ABAC scope, effective dates, and mixed-language query expansion. */
 @Injectable()
 export class RetrievalService {
   private readonly logger = new Logger(RetrievalService.name);
@@ -18,17 +20,20 @@ export class RetrievalService {
   async search(
     query: string,
     language: string,
-    options?: { visibility?: 'PUBLIC' | 'STAFF_RESTRICTED'; staff?: boolean },
+    principal?: AccessPrincipal | null,
+    channel?: string,
   ): Promise<Evidence[]> {
-    const visibility = options?.visibility ?? 'PUBLIC';
+    const scope = resolveRetrievalScope(principal, { channel });
+    const expanded = expandMixedQuery(normalizeQuery(query));
+
     const [lexical, dense] = await Promise.all([
-      this.lexicalSearch(query, language, visibility),
-      this.denseSearch(query, language, visibility),
+      this.lexicalSearch(expanded, language, scope),
+      this.denseSearch(expanded, language, scope),
     ]);
 
-    const fused = this.fuseResults(lexical, dense, 8);
+    const fused = this.fuseResults(lexical, dense, 10);
     this.logger.debug(
-      `Hybrid retrieval: lexical=${lexical.length} dense=${dense.length} fused=${fused.length}`,
+      `Hybrid retrieval staff=${scope.staff} lexical=${lexical.length} dense=${dense.length} fused=${fused.length}`,
     );
     return fused;
   }
@@ -36,43 +41,38 @@ export class RetrievalService {
   private effectiveDateFilter(now: Date) {
     return {
       AND: [
-        {
-          OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: now } }],
-        },
-        {
-          OR: [{ effectiveTo: null }, { effectiveTo: { gte: now } }],
-        },
+        { OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: now } }] },
+        { OR: [{ effectiveTo: null }, { effectiveTo: { gte: now } }] },
       ],
     };
   }
 
-  private async lexicalSearch(
-    query: string,
-    language: string,
-    visibility: 'PUBLIC' | 'STAFF_RESTRICTED',
-  ): Promise<Evidence[]> {
+  private async lexicalSearch(query: string, language: string, scope: RetrievalScope): Promise<Evidence[]> {
     const terms = query
       .trim()
       .split(/\s+/)
       .filter((t) => t.length > 2)
-      .slice(0, 8);
+      .slice(0, 10);
     if (!terms.length) return [];
 
     const now = new Date();
-    const visibilityFilter =
-      visibility === 'PUBLIC'
-        ? { visibility: 'PUBLIC' as const }
-        : { visibility: { in: ['PUBLIC', 'STAFF_RESTRICTED'] as const } };
+    const sourceFilter: any = {
+      status: 'VERIFIED',
+      ...this.effectiveDateFilter(now),
+    };
+    if (scope.departmentFilter?.length) {
+      sourceFilter.OR = [
+        { ownerDept: null },
+        { ownerDept: { in: scope.departmentFilter } },
+      ];
+    }
 
     const where = {
       approved: true,
       language,
       document: {
-        ...visibilityFilter,
-        source: {
-          status: 'VERIFIED' as const,
-          ...this.effectiveDateFilter(now),
-        },
+        visibility: { in: scope.visibilities },
+        source: sourceFilter,
       },
       OR: terms.map((term) => ({ text: { contains: term } })),
     };
@@ -94,38 +94,48 @@ export class RetrievalService {
     }));
   }
 
-  private async denseSearch(
-    query: string,
-    language: string,
-    visibility: 'PUBLIC' | 'STAFF_RESTRICTED',
-  ): Promise<Evidence[]> {
+  private async denseSearch(query: string, language: string, scope: RetrievalScope): Promise<Evidence[]> {
     if (!this.qdrant.isEnabled()) return [];
 
     try {
       const [queryVec] = await this.embeddings.embed([query]);
+      const should: any[] = scope.visibilities.map((v) => ({
+        key: 'visibility',
+        match: { value: v },
+      }));
       const must: any[] = [
         { key: 'approved', match: { value: true } },
         { key: 'language', match: { value: language } },
         { key: 'sourceStatus', match: { value: 'VERIFIED' } },
       ];
-      if (visibility === 'PUBLIC') {
-        must.push({ key: 'visibility', match: { value: 'PUBLIC' } });
-      }
 
-      const hits = await this.qdrant.search(queryVec, 12, { must });
+      const hits = await this.qdrant.search(queryVec, 12, {
+        must,
+        should,
+        minimum_should_match: 1,
+      });
       if (!hits.length) return [];
 
       const chunkIds = hits.map((h) => String(h.payload.chunkId || h.id));
       const now = new Date();
+      const sourceFilter: any = {
+        status: 'VERIFIED',
+        ...this.effectiveDateFilter(now),
+      };
+      if (scope.departmentFilter?.length) {
+        sourceFilter.OR = [
+          { ownerDept: null },
+          { ownerDept: { in: scope.departmentFilter } },
+        ];
+      }
+
       const rows = await this.prisma.knowledgeChunk.findMany({
         where: {
           id: { in: chunkIds },
           approved: true,
           document: {
-            source: {
-              status: 'VERIFIED',
-              ...this.effectiveDateFilter(now),
-            },
+            visibility: { in: scope.visibilities },
+            source: sourceFilter,
           },
         },
         include: { document: { include: { source: true } } },
@@ -153,7 +163,6 @@ export class RetrievalService {
     }
   }
 
-  /** Reciprocal rank fusion of lexical and dense result lists. */
   private fuseResults(lexical: Evidence[], dense: Evidence[], k: number): Evidence[] {
     const scores = new Map<string, { evidence: Evidence; score: number }>();
     const add = (list: Evidence[], weight: number) => {

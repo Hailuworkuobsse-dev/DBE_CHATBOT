@@ -70,6 +70,17 @@ export class AuthService {
     return this.tokenResponse(user);
   }
 
+  /** Used by OIDC JIT login path */
+  issueTokenForUser(user: {
+    id: string;
+    email: string;
+    displayName: string;
+    role: string;
+    department?: string | null;
+  }) {
+    return this.tokenResponse(user);
+  }
+
   async validateUser(userId: string): Promise<AuthUser | null> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user || !user.isActive) return null;
@@ -82,8 +93,14 @@ export class AuthService {
     };
   }
 
-  private tokenResponse(user: { id: string; email: string; displayName: string; role: string; department?: string | null }) {
-    const payload = { sub: user.id, email: user.email, role: user.role };
+  private tokenResponse(user: {
+    id: string;
+    email: string;
+    displayName: string;
+    role: string;
+    department?: string | null;
+  }) {
+    const payload = { sub: user.id, email: user.email, role: user.role, department: user.department };
     return {
       accessToken: this.jwt.sign(payload),
       user: {
