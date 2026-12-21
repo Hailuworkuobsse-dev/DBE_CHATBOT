@@ -61,12 +61,14 @@ export class OidcService {
     const tokenEndpoint =
       process.env.OIDC_TOKEN_ENDPOINT || `${issuer}/protocol/openid-connect/token`;
 
-    let codeVerifier: string | undefined;
-    if (state && pkceStore.has(state)) {
-      const entry = pkceStore.get(state)!;
-      pkceStore.delete(state);
-      if (entry.expires >= Date.now()) codeVerifier = entry.verifier;
+    if (!state) throw new Error('OIDC state is required');
+    const entry = pkceStore.get(state);
+    // Consume state before exchanging the code to prevent replay.
+    pkceStore.delete(state);
+    if (!entry || entry.expires < Date.now()) {
+      throw new Error('OIDC state is invalid, expired, or already used');
     }
+    const codeVerifier = entry.verifier;
 
     const body = new URLSearchParams({
       grant_type: 'authorization_code',
@@ -75,7 +77,7 @@ export class OidcService {
       client_secret: process.env.OIDC_CLIENT_SECRET!,
       redirect_uri: process.env.OIDC_REDIRECT_URI!,
     });
-    if (codeVerifier) body.set('code_verifier', codeVerifier);
+    body.set('code_verifier', codeVerifier);
 
     const tokenRes = await fetch(tokenEndpoint, {
       method: 'POST',
@@ -139,10 +141,16 @@ export class OidcService {
   }
 
   private mapRole(profile: any): string {
-    const groups: string[] = profile.groups || profile.roles || [];
-    const raw = JSON.stringify(groups).toLowerCase();
-    if (raw.includes('admin') || profile.role === 'ADMIN') return 'ADMIN';
-    if (raw.includes('reviewer') || profile.role === 'REVIEWER') return 'REVIEWER';
+    const groups: string[] = Array.isArray(profile.groups)
+      ? profile.groups.map((group: unknown) => String(group))
+      : Array.isArray(profile.roles)
+        ? profile.roles.map((role: unknown) => String(role))
+        : [];
+    const adminGroup = process.env.OIDC_ADMIN_GROUP;
+    const reviewerGroup = process.env.OIDC_REVIEWER_GROUP;
+    // Never infer privileged roles from substring matches or arbitrary profile.role claims.
+    if (adminGroup && groups.includes(adminGroup)) return 'ADMIN';
+    if (reviewerGroup && groups.includes(reviewerGroup)) return 'REVIEWER';
     return 'STAFF';
   }
 }
