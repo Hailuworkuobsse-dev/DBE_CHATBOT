@@ -43,9 +43,23 @@ export class QdrantService implements OnModuleInit {
           },
         });
         this.logger.log(`Created Qdrant collection ${this.collection}`);
+        return;
+      }
+
+      const info = await this.client.getCollection(this.collection);
+      const configuredVectors = (info.config?.params as any)?.vectors;
+      const configuredSize = typeof configuredVectors?.size === 'number'
+        ? configuredVectors.size
+        : undefined;
+      if (configuredSize !== undefined && configuredSize !== this.embeddings.dimensions()) {
+        throw new Error(
+          `Qdrant collection dimension mismatch: collection=${configuredSize}, provider=${this.embeddings.dimensions()}. Recreate or migrate the collection before indexing.`,
+        );
       }
     } catch (err) {
       this.logger.error(`Failed to ensure Qdrant collection: ${err}`);
+      if (process.env.NODE_ENV === 'production') throw err;
+      this.client = null;
     }
   }
 
