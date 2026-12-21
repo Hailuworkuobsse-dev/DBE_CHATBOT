@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Bot, Send, ShieldCheck, BookOpen, Plus, Globe2, ThumbsUp, ThumbsDown } from 'lucide-react';
+import StaffDashboard from './StaffDashboard';
 
 type Citation = { document: string; page?: number | null; excerpt?: string };
 type Message = { role: 'assistant' | 'user'; text: string; citations?: Citation[]; status?: string };
@@ -10,6 +11,7 @@ const sessionKey = (() => {
 })();
 
 export default function App() {
+  const [view, setView] = useState<'chat' | 'staff'>('chat');
   const [language, setLanguage] = useState('en');
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -17,6 +19,10 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>([
     { role: 'assistant', text: 'Hello. I can help you find information about DBE financing, application requirements and lease financing. What would you like to know?' }
   ]);
+
+  if (view === 'staff') {
+    return <StaffDashboard onBack={() => setView('chat')} />;
+  }
 
   async function send(value = input) {
     const question = value.trim();
@@ -49,6 +55,7 @@ export default function App() {
       <button className="new-chat" onClick={() => setMessages([{role:'assistant',text:'Hello. How can I help you with DBE financing information today?'}])}><Plus size={17}/> New conversation</button>
       <div className="side-label">YOUR WORKSPACE</div>
       <div className="nav active"><BookOpen size={17}/> Chat assistant</div>
+      <button className="nav" onClick={() => setView('staff')}><ShieldCheck size={17}/> Staff knowledge</button>
       <div className="side-note"><ShieldCheck size={17}/><span>Answers should be grounded in approved knowledge. This assistant does not approve or reject financing.</span></div>
       <div className="profile"><div className="avatar">G</div><div><b>Guest user</b><small>Public access</small></div></div>
     </aside>

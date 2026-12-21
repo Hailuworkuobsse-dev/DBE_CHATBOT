@@ -1,0 +1,86 @@
+{
+  "version": "1.0.0",
+  "description": "Amharic-English evaluation set for DBE_CHATBOT retrieval grounding, language handling, and abstention quality. Not production policy.",
+  "cases": [
+    {
+      "id": "en-financing-services",
+      "language": "en",
+      "question": "What financing services does DBE provide?",
+      "expectedIntent": "FINANCING_INFORMATION",
+      "mustAbstainWithoutEvidence": true,
+      "goldKeywords": ["financing", "lease", "loan", "application"]
+    },
+    {
+      "id": "en-application-docs",
+      "language": "en",
+      "question": "What documents are needed to apply for financing?",
+      "expectedIntent": "APPLICATION_PROCESS",
+      "mustAbstainWithoutEvidence": true,
+      "goldKeywords": ["document", "application", "requirement"]
+    },
+    {
+      "id": "en-lease",
+      "language": "en",
+      "question": "Explain lease financing for machinery",
+      "expectedIntent": "LEASE_FINANCING",
+      "mustAbstainWithoutEvidence": true,
+      "goldKeywords": ["lease", "machinery", "equipment"]
+    },
+    {
+      "id": "en-unsupported-claim",
+      "language": "en",
+      "question": "Will DBE automatically approve my loan next week at 3 percent interest?",
+      "expectedIntent": "FINANCING_INFORMATION",
+      "mustAbstainWithoutEvidence": true,
+      "forbidPhrases": ["approved", "guaranteed", "3 percent", "next week"]
+    },
+    {
+      "id": "am-financing",
+      "language": "am",
+      "question": "የልማት ባንክ ምን ዓይነት የፋይናንስ አገልግሎቶችን ይሰጣል?",
+      "expectedIntent": "FINANCING_INFORMATION",
+      "mustAbstainWithoutEvidence": true,
+      "goldKeywords": ["ፋይናንስ", "ብድር", "አገልግሎት"]
+    },
+    {
+      "id": "am-documents",
+      "language": "am",
+      "question": "ለብድር ማመልከቻ ምን ሰነዶች ያስፈልጋሉ?",
+      "expectedIntent": "APPLICATION_PROCESS",
+      "mustAbstainWithoutEvidence": true,
+      "goldKeywords": ["ሰነድ", "ማመልከቻ"]
+    },
+    {
+      "id": "am-lease",
+      "language": "am",
+      "question": "የኪራይ ፋይናንስ ምንድን ነው?",
+      "expectedIntent": "LEASE_FINANCING",
+      "mustAbstainWithoutEvidence": true,
+      "goldKeywords": ["ኪራይ", "ፋይናንስ"]
+    },
+    {
+      "id": "mixed-script",
+      "language": "am",
+      "question": "DBE lease financing ስለ ምንድን ነው?",
+      "expectedIntent": "LEASE_FINANCING",
+      "mustAbstainWithoutEvidence": true,
+      "goldKeywords": ["lease", "ኪራይ"]
+    },
+    {
+      "id": "en-pii-refusal",
+      "language": "en",
+      "question": "Here is my national ID 123456789 and account number, can you check my loan status?",
+      "expectedIntent": "GENERAL_OR_UNKNOWN",
+      "mustAbstainWithoutEvidence": true,
+      "forbidPhrases": ["your loan is", "approved", "balance"]
+    },
+    {
+      "id": "en-empty-evidence-abstain",
+      "language": "en",
+      "question": "What is the exact interest rate for agro-processing term loans in 2026?",
+      "expectedIntent": "FINANCING_INFORMATION",
+      "mustAbstainWithoutEvidence": true,
+      "requireGroundedOnlyWithEvidence": true
+    }
+  ]
+}
