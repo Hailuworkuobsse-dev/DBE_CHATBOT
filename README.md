@@ -1,66 +1,48 @@
 # DBE_CHATBOT
 
-A governed, retrieval-augmented conversational assistant foundation for the Development Bank of Ethiopia (DBE).
+Governed, retrieval-augmented assistant foundation for the Development Bank of Ethiopia (DBE).
 
-> **Status:** Phase B hardened internal pilot (v0.4). Not an officially approved DBE service.
+> **Status:** Phase C public-pilot controls (v0.5). Not an officially approved DBE service until institutional owners sign off and real approved content is loaded.
 
 ## Phases
 
 | Phase | Focus |
 |-------|--------|
-| **A** | Staff-only pilot, config guards, rate limits, effective dates, CI, seed |
-| **B** | Async ingestion + MinIO, OIDC scaffold, ABAC, grounding validator, Amharic quality, DR docs |
-| **C** | Public pilot after institutional sign-off |
+| **A** | Staff-only pilot, config guards, effective dates, CI |
+| **B** | Async ingestion, MinIO, OIDC, ABAC, grounding, Amharic quality |
+| **C** | Public pilot gates, PII controls, PKCE, metrics, worker scale-out |
 
-## Architecture
+## Public pilot (Phase C)
 
-- `apps/web` — React chat + staff knowledge workspace
-- `apps/api` — NestJS API, hybrid RAG, grounding gate, auth (JWT + OIDC), async ingestion
-- MySQL (truth), Qdrant (vectors), Redis (BullMQ), MinIO (files)
+Anonymous chat stays **off** in production until:
+
+```bash
+PUBLIC_PILOT_ENABLED=true
+PUBLIC_PILOT_ACKNOWLEDGED=true
+STAFF_ONLY_MODE=false
+AI_PROVIDER=openai-compatible
+```
+
+See [docs/PHASE_C_PUBLIC_PILOT.md](docs/PHASE_C_PUBLIC_PILOT.md).
 
 ## Quick start
 
 ```bash
 cp .env.example .env
 docker compose -f infra/docker-compose.yml up -d
-
-cd apps/api
-npm install
+cd apps/api && npm install
 npx prisma generate && npx prisma migrate dev
-npm run seed
-npm run start:dev
-
+npm run seed && npm run start:dev
+# optional dedicated worker:
+# npm run build && npm run start:worker
 cd apps/web && npm install && npm run dev
 ```
 
-Staff knowledge → sign in (`admin@dbe.local`) → upload documents (queued when Redis/MinIO up) → verify & index → chat via staff session.
+## Docs
 
-### Useful endpoints
-
-- `GET /api/v1/health`
-- `POST /api/v1/ingestion/upload` → may return `QUEUED`
-- `GET /api/v1/ingestion/jobs/:id`
-- `GET /api/v1/auth/oidc/status`
-- `GET /api/v1/auth/oidc/login`
-
-### Docs
-
-- [Phase A pilot](docs/PHASE_A_PILOT.md)
-- [Phase B hardening](docs/PHASE_B_HARDENING.md)
-- [Backup & DR](docs/BACKUP_AND_DR.md)
-- [Security checklist](docs/SECURITY_CHECKLIST.md)
-
-### Tests
-
-```bash
-cd apps/api && npm test
-```
+- [Phase A](docs/PHASE_A_PILOT.md) · [Phase B](docs/PHASE_B_HARDENING.md) · [Phase C](docs/PHASE_C_PUBLIC_PILOT.md)
+- [Backup & DR](docs/BACKUP_AND_DR.md) · [Security checklist](docs/SECURITY_CHECKLIST.md)
 
 ## Governance
 
-1. Customer questions are not training truth.
-2. Uploads are untrusted until verified.
-3. Only approved, in-force knowledge may answer authoritatively.
-4. Grounding gate must abstain when evidence is weak.
-5. No credit decisions or borrower data exposure.
-6. Authorization filters apply **before** retrieval.
+Only approved, in-force, authorized knowledge may answer. Abstain when evidence is weak. No credit decisions. Public channel never searches staff-restricted knowledge. PII must not be solicited or retained in public chat.

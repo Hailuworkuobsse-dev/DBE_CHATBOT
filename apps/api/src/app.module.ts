@@ -29,6 +29,8 @@ import { GroundingService } from './grounding.service';
 import { ObjectStorageService } from './storage/object-storage.service';
 import { IngestionQueueService } from './queue/ingestion.queue';
 import { OidcService } from './auth/oidc.service';
+import { MetricsService } from './metrics/metrics.service';
+import { MetricsController } from './metrics/metrics.controller';
 import { getAppConfig } from './config/app.config';
 
 const config = getAppConfig();
@@ -54,6 +56,7 @@ const config = getAppConfig();
     IngestionController,
     AuthController,
     HealthController,
+    MetricsController,
   ],
   providers: [
     PrismaService,
@@ -68,6 +71,7 @@ const config = getAppConfig();
     ObjectStorageService,
     IngestionQueueService,
     OidcService,
+    MetricsService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     {
       provide: AIProvider,

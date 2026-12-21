@@ -3,11 +3,13 @@ import { createHash, randomBytes } from 'crypto';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../prisma.service';
 
-/**
- * Lightweight OIDC authorization-code scaffolding for Phase B.
- * Configure OIDC_* env vars against institutional IdP (Azure AD, Keycloak, etc.).
- * When OIDC is not configured, local JWT login remains available.
- */
+/** In-memory PKCE/state store for Phase C. Use Redis in multi-instance deployments. */
+const pkceStore = new Map<string, { verifier: string; expires: number }>();
+
+function base64Url(buf: Buffer) {
+  return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
 @Injectable()
 export class OidcService {
   private readonly logger = new Logger(OidcService.name);
@@ -33,23 +35,38 @@ export class OidcService {
     const issuer = process.env.OIDC_ISSUER!.replace(/\/$/, '');
     const authEndpoint =
       process.env.OIDC_AUTH_ENDPOINT || `${issuer}/protocol/openid-connect/auth`;
+
+    const st = state || randomBytes(16).toString('hex');
+    const verifier = base64Url(randomBytes(32));
+    const challenge = base64Url(createHash('sha256').update(verifier).digest());
+    pkceStore.set(st, { verifier, expires: Date.now() + 10 * 60 * 1000 });
+
     const params = new URLSearchParams({
       client_id: process.env.OIDC_CLIENT_ID!,
       response_type: 'code',
       scope: process.env.OIDC_SCOPES || 'openid profile email',
       redirect_uri: process.env.OIDC_REDIRECT_URI!,
-      state: state || randomBytes(16).toString('hex'),
+      state: st,
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
     });
     return `${authEndpoint}?${params.toString()}`;
   }
 
-  async exchangeCode(code: string) {
+  async exchangeCode(code: string, state?: string) {
     if (!this.isConfigured()) {
       throw new Error('OIDC is not configured');
     }
     const issuer = process.env.OIDC_ISSUER!.replace(/\/$/, '');
     const tokenEndpoint =
       process.env.OIDC_TOKEN_ENDPOINT || `${issuer}/protocol/openid-connect/token`;
+
+    let codeVerifier: string | undefined;
+    if (state && pkceStore.has(state)) {
+      const entry = pkceStore.get(state)!;
+      pkceStore.delete(state);
+      if (entry.expires >= Date.now()) codeVerifier = entry.verifier;
+    }
 
     const body = new URLSearchParams({
       grant_type: 'authorization_code',
@@ -58,6 +75,7 @@ export class OidcService {
       client_secret: process.env.OIDC_CLIENT_SECRET!,
       redirect_uri: process.env.OIDC_REDIRECT_URI!,
     });
+    if (codeVerifier) body.set('code_verifier', codeVerifier);
 
     const tokenRes = await fetch(tokenEndpoint, {
       method: 'POST',
@@ -92,10 +110,7 @@ export class OidcService {
 
     let user = await this.prisma.user.findUnique({ where: { email } });
     if (!user) {
-      // JIT provisioning for SSO users — random unusable local password
-      const passwordHash = createHash('sha256')
-        .update(randomBytes(32))
-        .digest('hex');
+      const passwordHash = createHash('sha256').update(randomBytes(32)).digest('hex');
       user = await this.prisma.user.create({
         data: {
           email,
@@ -116,7 +131,7 @@ export class OidcService {
         action: 'OIDC_LOGIN',
         resource: 'User',
         resourceId: user.id,
-        metadata: { email, role: user.role },
+        metadata: { email, role: user.role, pkce: !!codeVerifier },
       },
     });
 

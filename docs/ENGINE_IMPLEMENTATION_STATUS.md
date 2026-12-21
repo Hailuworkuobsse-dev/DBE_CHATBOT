@@ -1,31 +1,30 @@
 # Implementation status
 
-## Included (v0.4 / Phase B)
+## Included (v0.5 / Phase C)
 
-### Phase A (retained)
-- Staff-only pilot mode, registration lockdown, production config guards
-- Rate limiting, security headers, structured logs, health endpoints
-- Effective-date retrieval filters, review-before-index
-- Pilot seed + CI evaluation gates
+### Prior phases
+- Phase A: staff pilot controls, config guards, rate limits, effective dates, CI, seed
+- Phase B: MinIO/S3, BullMQ async ingestion, OIDC scaffold, ABAC, grounding, Amharic helpers, DR docs
 
-### Phase B (new)
-- **MinIO/S3 object storage** for uploaded originals (`storageKey` on documents)
-- **BullMQ async ingestion** with job status APIs (`QUEUED` → `PROCESSING` → `COMPLETED|FAILED`)
-- **OIDC scaffolding** (login/callback/JIT provision) alongside local JWT
-- **ABAC retrieval scope** (visibility + optional department filter via `DEPT_ABAC`)
-- **Grounding validator + score reranking** (overlap check, forbidden commitment patterns)
-- **Amharic quality helpers** (script detection, mixed-query expansion, privacy risk score)
-- Human-label schema for EN/AM evaluation program
-- Backup/DR runbook and security checklist docs
+### Phase C (new)
+- **Public pilot dual-flag gate**: `PUBLIC_PILOT_ENABLED` + `PUBLIC_PILOT_ACKNOWLEDGED`
+- Public `/chat` with stricter throttle; staff path unchanged
+- **PII scan/redaction** and public high-risk message blocking
+- Public answer **disclaimers** (EN/AM)
+- Redacted storage of sensitive user text / knowledge gaps
+- **OIDC PKCE** (S256) on authorize/token exchange
+- **Metrics** endpoint for ADMIN (`/metrics`)
+- **Dedicated worker** entrypoint (`npm run start:worker`)
+- Phase C evaluation gates and public pilot runbook
 
-## Not yet implemented / Phase C+
+## Still out of scope / continuous hardening
 
-- Production SSO hardening (PKCE, private key JWT, session revocation list)
-- Dedicated worker deployment (currently in-process BullMQ worker)
-- OCR, antivirus appliance, cross-encoder rerank
-- Full OpenTelemetry metrics/traces export
-- Public pilot after institutional sign-off
+- Redis-backed PKCE/state store for multi-instance OIDC
+- Enterprise DLP / antivirus appliances
+- Neural cross-encoder reranker
+- Full OpenTelemetry export to institutional collectors
+- Formal production accreditation package beyond code controls
 
 ## Honest release position
 
-Phase B is **hardened internal pilot** infrastructure. It is not a completed enterprise banking assistant. Seed/sample knowledge is non-official. Connect OIDC, approved models, and real reviewed corpus before wider staff rollout.
+Phase C provides **engineering controls for a limited public pilot**. Institutional sign-off is represented by configuration attestation flags — not a substitute for legal approval. Remove non-official seed content before any public exposure.

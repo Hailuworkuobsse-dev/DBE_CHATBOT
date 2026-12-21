@@ -7,7 +7,6 @@ import {
   Query,
   Res,
   UseGuards,
-  Req,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { IsEmail, IsIn, IsOptional, IsString, MinLength, MaxLength } from 'class-validator';
@@ -66,12 +65,12 @@ export class AuthController {
     return this.auth.login(dto.email, dto.password);
   }
 
-  /** OIDC discovery for the web app */
   @Get('oidc/status')
   oidcStatus() {
     return {
       enabled: this.oidc.isConfigured(),
       issuer: process.env.OIDC_ISSUER || null,
+      pkce: true,
     };
   }
 
@@ -85,7 +84,12 @@ export class AuthController {
   }
 
   @Get('oidc/callback')
-  async oidcCallback(@Query('code') code: string, @Query('error') error: string, @Res() res: Response) {
+  async oidcCallback(
+    @Query('code') code: string,
+    @Query('state') state: string,
+    @Query('error') error: string,
+    @Res() res: Response,
+  ) {
     if (error) {
       return res.status(400).json({ error });
     }
@@ -93,9 +97,8 @@ export class AuthController {
       return res.status(400).json({ error: 'missing_code' });
     }
     try {
-      const result = await this.oidc.exchangeCode(code);
+      const result = await this.oidc.exchangeCode(code, state);
       const frontend = process.env.OIDC_FRONTEND_REDIRECT || 'http://localhost:5173';
-      // Pass token via fragment to avoid referrer leakage of query tokens where possible
       const redirect = `${frontend.replace(/\/$/, '')}/#access_token=${encodeURIComponent(result.accessToken)}`;
       return res.redirect(redirect);
     } catch (err) {
