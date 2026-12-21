@@ -2,7 +2,7 @@
 
 A governed, retrieval-augmented conversational assistant foundation for the Development Bank of Ethiopia (DBE).
 
-> **Status:** Engineering starter / controlled pilot foundation. This is not an officially approved DBE service and must not be connected to production customer or borrower records until DBE security, legal, data-protection, and business owners approve it.
+> **Status:** Engineering pilot foundation (v0.2). This is not an officially approved DBE service and must not be connected to production customer or borrower records until DBE security, legal, data-protection, and business owners approve it.
 
 ## Product scope
 
@@ -13,22 +13,45 @@ A governed, retrieval-augmented conversational assistant foundation for the Deve
 
 ## Architecture
 
-- `apps/web`: React + TypeScript + Vite + Tailwind customer chat interface.
-- `apps/api`: NestJS API, Prisma persistence, RAG orchestration, feedback and knowledge-gap capture.
+- `apps/web`: React + TypeScript + Vite + Tailwind customer chat interface and staff knowledge workspace.
+- `apps/api`: NestJS API, Prisma persistence, hybrid RAG orchestration, ingestion, auth, feedback and knowledge-gap capture.
 - MySQL: transactional system of record.
 - Qdrant: semantic vector index; not the source of truth.
 - Redis: queue/cache foundation.
 - LLM/embedding provider: OpenAI-compatible API contract, configured through environment variables.
 - `docs/DBE_CHATBOT_Architecture_and_Product_Design.pdf`: product and technical design.
 
+## What v0.2 implements
+
+1. **Qdrant embeddings + hybrid retrieval** — dense vectors in Qdrant fused with MySQL lexical search (reciprocal rank fusion). Mock embeddings for offline/CI; OpenAI-compatible embeddings when configured.
+2. **PDF / DOCX / Excel ingestion** — upload pipeline extracts text, chunks, stores provenance, and indexes approved chunks.
+3. **Secure authentication + staff permissions** — JWT auth with roles `STAFF`, `REVIEWER`, `ADMIN` and role guards on knowledge/ingestion endpoints.
+4. **Knowledge review & approval dashboard** — staff UI and APIs for gaps, candidate Q&A review, publish, and document verification.
+5. **Amharic–English evaluation dataset + automated tests** — `apps/api/evaluation/` with language detection, intent, abstention, and fusion contract tests (`npm run test:eval` in the API workspace).
+
 ## Quick start
 
-1. Copy `.env.example` to `.env` and set provider credentials.
-2. Run `docker compose -f infra/docker-compose.yml up -d`.
-3. In `apps/api`, install dependencies, generate Prisma client, run migrations, then start the API.
-4. In `apps/web`, install dependencies and start Vite.
+1. Copy `.env.example` to `.env` and set provider credentials / `JWT_ACCESS_SECRET`.
+2. Run `docker compose -f infra/docker-compose.yml up -d` (MySQL, Redis, Qdrant).
+3. In `apps/api`:
+   - `npm install`
+   - `npx prisma generate`
+   - `npx prisma migrate dev` (or deploy)
+   - `npm run start:dev`
+4. In `apps/web`:
+   - `npm install`
+   - `npm run dev`
+5. Register a staff user: `POST /api/v1/auth/register` with email, password, displayName, optional role.
+6. Open the web app → **Staff knowledge** to upload documents, review gaps, and publish answers.
 
-This repository is a scaffold with a functioning chat orchestration path, citation-aware response contract, feedback endpoint, and question-gap capture. Document parsing, batch ingestion, language evaluation, enterprise SSO, and production hardening are subsequent implementation work.
+### Evaluation
+
+```bash
+cd apps/api
+npm test
+# or
+npm run test:eval
+```
 
 ## Non-negotiable governance rules
 
@@ -42,4 +65,4 @@ This repository is a scaffold with a functioning chat orchestration path, citati
 
 ## Development caveat
 
-The starter's `MockAIProvider` is deterministic and suitable only for local smoke tests. Replace it with a vetted provider adapter, add evaluation gates, and obtain DBE approval before pilot deployment.
+The starter's `MockAIProvider` / `MockEmbeddingProvider` are deterministic and suitable for local smoke tests and CI. Replace them with a vetted provider adapter, expand evaluation gates, and obtain DBE approval before pilot deployment.
