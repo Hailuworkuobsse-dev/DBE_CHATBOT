@@ -196,7 +196,7 @@ export class IngestionService {
   private async indexChunks(
     chunks: Array<{ id: string; text: string; chunkIndex: number; pageNumber?: number | null; language: string }>,
     document: { id: string; title: string; visibility: string },
-    source: { id: string; status: string },
+    source: { id: string; status: string; ownerDept?: string | null },
     language: string,
   ) {
     if (!this.qdrant.isEnabled() || !chunks.length) return;
@@ -213,6 +213,7 @@ export class IngestionService {
         language,
         visibility: document.visibility,
         sourceStatus: source.status,
+        ownerDept: source.ownerDept ?? null,
         approved: true,
         chunkIndex: chunk.chunkIndex,
         pageNumber: chunk.pageNumber ?? null,
