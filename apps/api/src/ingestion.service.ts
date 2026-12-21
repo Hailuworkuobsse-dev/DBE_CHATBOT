@@ -151,24 +151,44 @@ export class IngestionService {
 
   async reindexApprovedChunks(limit = 500) {
     const chunks = await this.prisma.knowledgeChunk.findMany({
-      where: { approved: true },
-      take: limit,
+      where: {
+        approved: true,
+        document: { source: { status: 'VERIFIED' } },
+      },
+      take: Math.max(1, limit),
       include: { document: { include: { source: true } } },
-      orderBy: [{ documentId: 'asc' }, { chunkIndex: 'asc' }],
+      orderBy: [{ id: 'asc' }],
     });
 
-    const byDoc = new Map<string, typeof chunks>();
-    for (const c of chunks) {
-      const list = byDoc.get(c.documentId) || [];
-      list.push(c);
-      byDoc.set(c.documentId, list);
-    }
-
     let indexed = 0;
-    for (const [, docChunks] of byDoc) {
-      const doc = docChunks[0].document;
-      await this.indexChunks(docChunks, doc, doc.source, docChunks[0].language);
-      indexed += docChunks.length;
+    let cursor: string | undefined;
+    let page = chunks;
+    while (page.length) {
+      const byDoc = new Map<string, typeof page>();
+      for (const c of page) {
+        const list = byDoc.get(c.documentId) || [];
+        list.push(c);
+        byDoc.set(c.documentId, list);
+      }
+
+      for (const [, docChunks] of byDoc) {
+        const doc = docChunks[0].document;
+        await this.indexChunks(docChunks, doc, doc.source, docChunks[0].language);
+        indexed += docChunks.length;
+      }
+
+      cursor = page[page.length - 1].id;
+      page = await this.prisma.knowledgeChunk.findMany({
+        where: {
+          approved: true,
+          document: { source: { status: 'VERIFIED' } },
+        },
+        cursor: { id: cursor },
+        skip: 1,
+        take: Math.max(1, limit),
+        include: { document: { include: { source: true } } },
+        orderBy: [{ id: 'asc' }],
+      });
     }
     return { indexed };
   }
@@ -183,7 +203,7 @@ export class IngestionService {
 
     const vectors = await this.embeddings.embed(chunks.map((c) => c.text));
     const points = chunks.map((chunk, i) => ({
-      id: chunk.id,
+      id: this.vectorPointId(chunk.id),
       vector: vectors[i],
       payload: {
         chunkId: chunk.id,
@@ -205,10 +225,16 @@ export class IngestionService {
       chunks.map((chunk) =>
         this.prisma.knowledgeChunk.update({
           where: { id: chunk.id },
-          data: { vectorId: chunk.id },
+          data: { vectorId: this.vectorPointId(chunk.id) },
         }),
       ),
     );
+  }
+
+  /** Qdrant accepts UUIDs or unsigned 64-bit integers, not Prisma CUIDs. */
+  private vectorPointId(chunkId: string): string {
+    const hex = createHash('sha256').update(chunkId).digest('hex').slice(0, 32);
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
   }
 
   private async extractText(buffer: Buffer, mime: string, fileName: string): Promise<string> {
