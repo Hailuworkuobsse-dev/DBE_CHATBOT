@@ -127,6 +127,16 @@ export function assertSafeConfig(config: AppConfig): void {
     if (!process.env.AI_BASE_URL || !process.env.AI_API_KEY || !process.env.AI_CHAT_MODEL) {
       throw new Error('[FATAL] openai-compatible provider requires AI_BASE_URL, AI_API_KEY, AI_CHAT_MODEL.');
     }
+    if (!process.env.AI_EMBEDDING_MODEL) {
+      throw new Error('[FATAL] AI_EMBEDDING_MODEL is required for production semantic retrieval.');
+    }
+    const embeddingDims = Number(process.env.AI_EMBEDDING_DIMS || 1536);
+    if (!Number.isInteger(embeddingDims) || embeddingDims <= 0) {
+      throw new Error('[FATAL] AI_EMBEDDING_DIMS must be a positive integer.');
+    }
+    if (!config.qdrantUrl) {
+      throw new Error('[FATAL] QDRANT_URL is required for production RAG retrieval.');
+    }
   }
 
   if (!config.databaseUrl) {
