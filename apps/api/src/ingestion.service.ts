@@ -1,6 +1,6 @@
 import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { createHash } from 'crypto';
-import * as pdfParse from 'pdf-parse';
+import pdfParse from 'pdf-parse';
 import * as mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
 import { PrismaService } from './prisma.service';
@@ -139,10 +139,9 @@ export class IngestionService {
       where: { approved: true },
       take: limit,
       include: { document: { include: { source: true } } },
-      orderBy: { createdAt: 'desc' } as any,
+      orderBy: [{ documentId: 'asc' }, { chunkIndex: 'asc' }],
     });
 
-    // group by document for cleaner payloads
     const byDoc = new Map<string, typeof chunks>();
     for (const c of chunks) {
       const list = byDoc.get(c.documentId) || [];
