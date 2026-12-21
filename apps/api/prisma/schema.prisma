@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum ConversationChannel { WEB MOBILE WHATSAPP USSD STAFF }
+enum MessageRole { USER ASSISTANT SYSTEM }
+enum KnowledgeStatus { DRAFT IN_REVIEW APPROVED PUBLISHED REJECTED ARCHIVED }
+enum SourceStatus { PENDING VERIFIED REJECTED }
+enum Visibility { PUBLIC STAFF_RESTRICTED }
+enum ReviewDecision { APPROVE REJECT REQUEST_CHANGES }
+
+model Conversation {
+  id           String   @id @default(cuid())
+  sessionKey   String   @unique
+  channel      ConversationChannel @default(WEB)
+  language     String   @default("en")
+  userRef      String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  messages     Message[]
+  feedback     Feedback[]
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  role           MessageRole
+  content        String @db.LongText
+  language       String?
+  intent         String?
+  status         String   @default("RECEIVED")
+  createdAt      DateTime @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  citations      MessageCitation[]
+  @@index([conversationId, createdAt])
+}
+
+model KnowledgeSource {
+  id            String @id @default(cuid())
+  title         String
+  sourceType    String
+  sourceUrl     String? @db.VarChar(2048)
+  ownerDept     String?
+  authority     String?
+  effectiveFrom DateTime?
+  effectiveTo   DateTime?
+  status        SourceStatus @default(PENDING)
+  createdAt     DateTime @default(now())
+  documents     Document[]
+}
+
+model Document {
+  id          String @id @default(cuid())
+  sourceId    String
+  title       String
+  mimeType    String?
+  checksum    String?
+  version     Int @default(1)
+  visibility  Visibility @default(PUBLIC)
+  createdAt   DateTime @default(now())
+  source      KnowledgeSource @relation(fields: [sourceId], references: [id])
+  chunks      KnowledgeChunk[]
+  @@index([sourceId])
+}
+
+model KnowledgeChunk {
+  id           String @id @default(cuid())
+  documentId   String
+  chunkIndex   Int
+  text         String @db.LongText
+  pageNumber   Int?
+  sectionTitle String?
+  language     String @default("en")
+  vectorId     String? @unique
+  approved     Boolean @default(false)
+  document     Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  @@index([documentId, chunkIndex])
+  @@index([approved, language])
+}
+
+model KnowledgeEntry {
+  id            String @id @default(cuid())
+  question      String
+  answer        String @db.LongText
+  language      String @default("en")
+  category      String
+  intent        String?
+  status        KnowledgeStatus @default(DRAFT)
+  visibility    Visibility @default(PUBLIC)
+  createdBy     String?
+  reviewedBy    String?
+  approvedAt    DateTime?
+  effectiveFrom DateTime?
+  effectiveTo   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  reviews       Review[]
+  @@index([status, category, language])
+}
+
+model MessageCitation {
+  id        String @id @default(cuid())
+  messageId String
+  chunkId   String
+  score     Float?
+  message   Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  @@index([chunkId])
+}
+
+model Feedback {
+  id             String @id @default(cuid())
+  conversationId String
+  messageId      String?
+  rating         Int
+  reason         String?
+  createdAt      DateTime @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  @@index([createdAt, rating])
+}
+
+model KnowledgeGap {
+  id               String @id @default(cuid())
+  question         String
+  normalized       String?
+  language         String @default("en")
+  intent           String?
+  occurrenceCount  Int @default(1)
+  status           String @default("OPEN")
+  privacyReviewed  Boolean @default(false)
+  assignedDept     String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  @@index([status, language, createdAt])
+}
+
+model Review {
+  id               String @id @default(cuid())
+  knowledgeEntryId String
+  reviewerRef      String
+  decision         ReviewDecision
+  comments         String? @db.Text
+  createdAt        DateTime @default(now())
+  entry            KnowledgeEntry @relation(fields: [knowledgeEntryId], references: [id], onDelete: Cascade)
+  @@index([knowledgeEntryId, createdAt])
+}
+
+model AuditEvent {
+  id          String @id @default(cuid())
+  actorRef    String?
+  action      String
+  resource    String
+  resourceId  String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  @@index([resource, resourceId, createdAt])
+}
