@@ -6,6 +6,7 @@ import * as XLSX from 'xlsx';
 import { PrismaService } from './prisma.service';
 import { EmbeddingProvider } from './providers/embedding.provider';
 import { QdrantService } from './qdrant.service';
+import { vectorPointId } from './vector-point-id';
 
 const CHUNK_SIZE = 900;
 const CHUNK_OVERLAP = 120;
@@ -203,7 +204,7 @@ export class IngestionService {
 
     const vectors = await this.embeddings.embed(chunks.map((c) => c.text));
     const points = chunks.map((chunk, i) => ({
-      id: this.vectorPointId(chunk.id),
+      id: vectorPointId(chunk.id),
       vector: vectors[i],
       payload: {
         chunkId: chunk.id,
@@ -232,11 +233,6 @@ export class IngestionService {
     );
   }
 
-  /** Qdrant accepts UUIDs or unsigned 64-bit integers, not Prisma CUIDs. */
-  private vectorPointId(chunkId: string): string {
-    const hex = createHash('sha256').update(chunkId).digest('hex').slice(0, 32);
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
-  }
 
   private async extractText(buffer: Buffer, mime: string, fileName: string): Promise<string> {
     const lower = fileName.toLowerCase();
