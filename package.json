@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "workspaces": ["apps/api", "apps/web"],
   "scripts": {
-    "dev": "npm run dev --workspace @dbe-chatbot/api & npm run dev --workspace @dbe-chatbot/web",
+    "dev:api": "npm run start:dev --workspace @dbe-chatbot/api",
+    "dev:web": "npm run dev --workspace @dbe-chatbot/web",
     "build": "npm run build --workspace @dbe-chatbot/api && npm run build --workspace @dbe-chatbot/web"
   }
 }
