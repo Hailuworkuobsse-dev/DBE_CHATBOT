@@ -108,6 +108,19 @@ export class RetrievalService {
         { key: 'language', match: { value: language } },
         { key: 'sourceStatus', match: { value: 'VERIFIED' } },
       ];
+      if (scope.departmentFilter?.length) {
+        // Apply department scope in Qdrant before ranking so out-of-scope hits
+        // cannot crowd relevant evidence out of the top-k result set.
+        must.push({
+          should: [
+            { is_empty: { key: 'ownerDept' } },
+            ...scope.departmentFilter.map((department) => ({
+              key: 'ownerDept',
+              match: { value: department },
+            })),
+          ],
+        });
+      }
 
       const hits = await this.qdrant.search(queryVec, 12, {
         must,
