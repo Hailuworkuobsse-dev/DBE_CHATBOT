@@ -25,6 +25,10 @@ import { AuthService } from './auth/auth.service';
 import { AuthController } from './auth/auth.controller';
 import { JwtStrategy } from './auth/jwt.strategy';
 import { HealthController } from './health.controller';
+import { GroundingService } from './grounding.service';
+import { ObjectStorageService } from './storage/object-storage.service';
+import { IngestionQueueService } from './queue/ingestion.queue';
+import { OidcService } from './auth/oidc.service';
 import { getAppConfig } from './config/app.config';
 
 const config = getAppConfig();
@@ -60,6 +64,10 @@ const config = getAppConfig();
     IngestionService,
     AuthService,
     JwtStrategy,
+    GroundingService,
+    ObjectStorageService,
+    IngestionQueueService,
+    OidcService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     {
       provide: AIProvider,

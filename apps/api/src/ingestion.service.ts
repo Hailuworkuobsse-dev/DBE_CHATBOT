@@ -30,6 +30,8 @@ export class IngestionService {
     ownerDept?: string;
     createdBy?: string;
     autoApprove?: boolean;
+    existingJobId?: string;
+    storageKey?: string;
   }) {
     const mime = params.mimeType || this.guessMime(params.fileName);
     const text = await this.extractText(params.buffer, mime, params.fileName);
@@ -38,14 +40,24 @@ export class IngestionService {
     }
 
     const checksum = createHash('sha256').update(params.buffer).digest('hex');
-    const job = await this.prisma.ingestionJob.create({
-      data: {
-        fileName: params.fileName,
-        mimeType: mime,
-        status: 'PROCESSING',
-        createdBy: params.createdBy,
-      },
-    });
+
+    let jobId = params.existingJobId;
+    if (jobId) {
+      await this.prisma.ingestionJob.update({
+        where: { id: jobId },
+        data: { status: 'PROCESSING', error: null },
+      });
+    } else {
+      const job = await this.prisma.ingestionJob.create({
+        data: {
+          fileName: params.fileName,
+          mimeType: mime,
+          status: 'PROCESSING',
+          createdBy: params.createdBy,
+        },
+      });
+      jobId = job.id;
+    }
 
     try {
       const source = await this.prisma.knowledgeSource.create({
@@ -64,6 +76,7 @@ export class IngestionService {
           title: params.title || params.fileName,
           mimeType: mime,
           checksum,
+          storageKey: params.storageKey,
           visibility: params.visibility || 'PUBLIC',
         },
       });
@@ -91,7 +104,7 @@ export class IngestionService {
       }
 
       await this.prisma.ingestionJob.update({
-        where: { id: job.id },
+        where: { id: jobId },
         data: {
           status: 'COMPLETED',
           documentId: document.id,
@@ -110,23 +123,25 @@ export class IngestionService {
             chunkCount: createdChunks.length,
             language,
             approved,
+            storageKey: params.storageKey,
+            async: !!params.existingJobId,
           },
         },
       });
 
       return {
-        jobId: job.id,
+        jobId,
         documentId: document.id,
         sourceId: source.id,
         chunkCount: createdChunks.length,
         language,
         approved,
-        status: 'COMPLETED',
+        status: 'COMPLETED' as const,
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       await this.prisma.ingestionJob.update({
-        where: { id: job.id },
+        where: { id: jobId },
         data: { status: 'FAILED', error: message },
       });
       this.logger.error(`Ingestion failed for ${params.fileName}: ${message}`);

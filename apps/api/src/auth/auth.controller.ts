@@ -2,12 +2,18 @@ import {
   Body,
   Controller,
   ForbiddenException,
+  Get,
   Post,
+  Query,
+  Res,
   UseGuards,
   Req,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { IsEmail, IsIn, IsOptional, IsString, MinLength, MaxLength } from 'class-validator';
+import { Response } from 'express';
 import { AuthService } from './auth.service';
+import { OidcService } from './oidc.service';
 import { getAppConfig } from '../config/app.config';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { RolesGuard } from './roles.guard';
@@ -28,30 +34,27 @@ class LoginDto {
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly oidc: OidcService,
+  ) {}
 
-  /**
-   * Public self-registration is disabled in production unless ALLOW_PUBLIC_REGISTER=true.
-   * Prefer ADMIN-provisioned users via /auth/provision.
-   */
   @Post('register')
   register(@Body() dto: RegisterDto) {
     const config = getAppConfig();
     if (!config.allowPublicRegister) {
       throw new ForbiddenException(
-        'Public registration is disabled. Ask an administrator to provision your account.',
+        'Public registration is disabled. Ask an administrator to provision your account, or use SSO.',
       );
     }
-    // Never allow self-serve ADMIN in any environment
     const role = dto.role === 'ADMIN' ? 'STAFF' : dto.role;
     return this.auth.register({ ...dto, role });
   }
 
-  /** Admin-only user provisioning for Phase A pilot (SSO can replace later). */
   @Post('provision')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
-  provision(@Body() dto: RegisterDto, @Req() req: any) {
+  provision(@Body() dto: RegisterDto) {
     return this.auth.register({
       ...dto,
       role: dto.role || 'STAFF',
@@ -61,5 +64,43 @@ export class AuthController {
   @Post('login')
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto.email, dto.password);
+  }
+
+  /** OIDC discovery for the web app */
+  @Get('oidc/status')
+  oidcStatus() {
+    return {
+      enabled: this.oidc.isConfigured(),
+      issuer: process.env.OIDC_ISSUER || null,
+    };
+  }
+
+  @Get('oidc/login')
+  oidcLogin(@Res() res: Response) {
+    if (!this.oidc.isConfigured()) {
+      throw new ServiceUnavailableException('OIDC is not configured');
+    }
+    const url = this.oidc.getAuthorizeUrl();
+    return res.redirect(url);
+  }
+
+  @Get('oidc/callback')
+  async oidcCallback(@Query('code') code: string, @Query('error') error: string, @Res() res: Response) {
+    if (error) {
+      return res.status(400).json({ error });
+    }
+    if (!code) {
+      return res.status(400).json({ error: 'missing_code' });
+    }
+    try {
+      const result = await this.oidc.exchangeCode(code);
+      const frontend = process.env.OIDC_FRONTEND_REDIRECT || 'http://localhost:5173';
+      // Pass token via fragment to avoid referrer leakage of query tokens where possible
+      const redirect = `${frontend.replace(/\/$/, '')}/#access_token=${encodeURIComponent(result.accessToken)}`;
+      return res.redirect(redirect);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'oidc_failed';
+      return res.status(401).json({ error: message });
+    }
   }
 }
