@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
 import { IngestionService } from './ingestion.service';
+import { assertIndependentReview } from './knowledge-review.policy';
 
 @Injectable()
 export class KnowledgeService {
@@ -95,12 +96,7 @@ export class KnowledgeService {
   ) {
     const entry = await this.prisma.knowledgeEntry.findUnique({ where: { id: entryId } });
     if (!entry) throw new NotFoundException('Knowledge entry not found');
-    if (entry.status !== 'IN_REVIEW') {
-      throw new BadRequestException('Only entries submitted for review can be reviewed');
-    }
-    if (entry.createdBy && entry.createdBy === reviewerRef) {
-      throw new ForbiddenException('A contributor cannot review their own knowledge submission');
-    }
+    assertIndependentReview(entry, reviewerRef);
 
     const nextStatus =
       decision === 'APPROVE' ? 'APPROVED' :
