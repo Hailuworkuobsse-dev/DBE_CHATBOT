@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { PrismaService } from './prisma.service';
 import { ChatController } from './chat.controller';
 import { ChatService } from './chat.service';
@@ -22,14 +24,24 @@ import { IngestionController } from './ingestion.controller';
 import { AuthService } from './auth/auth.service';
 import { AuthController } from './auth/auth.controller';
 import { JwtStrategy } from './auth/jwt.strategy';
+import { HealthController } from './health.controller';
+import { getAppConfig } from './config/app.config';
+
+const config = getAppConfig();
 
 @Module({
   imports: [
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.register({
-      secret: process.env.JWT_ACCESS_SECRET || 'dev-only-change-me',
-      signOptions: { expiresIn: process.env.JWT_EXPIRES_IN || '8h' },
+      secret: config.jwtSecret,
+      signOptions: { expiresIn: config.jwtExpiresIn },
     }),
+    ThrottlerModule.forRoot([
+      {
+        ttl: config.rateLimitTtlMs,
+        limit: config.rateLimitMax,
+      },
+    ]),
   ],
   controllers: [
     ChatController,
@@ -37,6 +49,7 @@ import { JwtStrategy } from './auth/jwt.strategy';
     KnowledgeController,
     IngestionController,
     AuthController,
+    HealthController,
   ],
   providers: [
     PrismaService,
@@ -47,17 +60,18 @@ import { JwtStrategy } from './auth/jwt.strategy';
     IngestionService,
     AuthService,
     JwtStrategy,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
     {
       provide: AIProvider,
       useFactory: () =>
-        process.env.AI_PROVIDER === 'openai-compatible'
+        config.aiProvider === 'openai-compatible'
           ? new OpenAICompatibleProvider()
           : new MockAIProvider(),
     },
     {
       provide: EmbeddingProvider,
       useFactory: () =>
-        process.env.AI_PROVIDER === 'openai-compatible' && process.env.AI_EMBEDDING_MODEL
+        config.aiProvider === 'openai-compatible' && process.env.AI_EMBEDDING_MODEL
           ? new OpenAICompatibleEmbeddingProvider()
           : new MockEmbeddingProvider(),
     },

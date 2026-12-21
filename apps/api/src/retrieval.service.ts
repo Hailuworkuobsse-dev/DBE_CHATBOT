@@ -4,7 +4,7 @@ import { Evidence } from './providers/ai.provider';
 import { EmbeddingProvider } from './providers/embedding.provider';
 import { QdrantService } from './qdrant.service';
 
-/** Hybrid retrieval: MySQL lexical + Qdrant dense vectors with score fusion. */
+/** Hybrid retrieval: MySQL lexical + Qdrant dense vectors with score fusion and effective-date filters. */
 @Injectable()
 export class RetrievalService {
   private readonly logger = new Logger(RetrievalService.name);
@@ -27,8 +27,23 @@ export class RetrievalService {
     ]);
 
     const fused = this.fuseResults(lexical, dense, 8);
-    this.logger.debug(`Hybrid retrieval: lexical=${lexical.length} dense=${dense.length} fused=${fused.length}`);
+    this.logger.debug(
+      `Hybrid retrieval: lexical=${lexical.length} dense=${dense.length} fused=${fused.length}`,
+    );
     return fused;
+  }
+
+  private effectiveDateFilter(now: Date) {
+    return {
+      AND: [
+        {
+          OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: now } }],
+        },
+        {
+          OR: [{ effectiveTo: null }, { effectiveTo: { gte: now } }],
+        },
+      ],
+    };
   }
 
   private async lexicalSearch(
@@ -43,6 +58,7 @@ export class RetrievalService {
       .slice(0, 8);
     if (!terms.length) return [];
 
+    const now = new Date();
     const visibilityFilter =
       visibility === 'PUBLIC'
         ? { visibility: 'PUBLIC' as const }
@@ -53,7 +69,10 @@ export class RetrievalService {
       language,
       document: {
         ...visibilityFilter,
-        source: { status: 'VERIFIED' as const },
+        source: {
+          status: 'VERIFIED' as const,
+          ...this.effectiveDateFilter(now),
+        },
       },
       OR: terms.map((term) => ({ text: { contains: term } })),
     };
@@ -97,8 +116,18 @@ export class RetrievalService {
       if (!hits.length) return [];
 
       const chunkIds = hits.map((h) => String(h.payload.chunkId || h.id));
+      const now = new Date();
       const rows = await this.prisma.knowledgeChunk.findMany({
-        where: { id: { in: chunkIds }, approved: true },
+        where: {
+          id: { in: chunkIds },
+          approved: true,
+          document: {
+            source: {
+              status: 'VERIFIED',
+              ...this.effectiveDateFilter(now),
+            },
+          },
+        },
         include: { document: { include: { source: true } } },
       });
       const byId = new Map(rows.map((r) => [r.id, r]));
