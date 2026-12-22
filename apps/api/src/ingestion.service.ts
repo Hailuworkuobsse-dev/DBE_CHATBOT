@@ -6,6 +6,7 @@ import * as XLSX from 'xlsx';
 import { PrismaService } from './prisma.service';
 import { EmbeddingProvider } from './providers/embedding.provider';
 import { QdrantService } from './qdrant.service';
+import { vectorPointId } from './vector-point-id';
 
 const CHUNK_SIZE = 900;
 const CHUNK_OVERLAP = 120;
@@ -151,24 +152,44 @@ export class IngestionService {
 
   async reindexApprovedChunks(limit = 500) {
     const chunks = await this.prisma.knowledgeChunk.findMany({
-      where: { approved: true },
-      take: limit,
+      where: {
+        approved: true,
+        document: { source: { status: 'VERIFIED' } },
+      },
+      take: Math.max(1, limit),
       include: { document: { include: { source: true } } },
-      orderBy: [{ documentId: 'asc' }, { chunkIndex: 'asc' }],
+      orderBy: [{ id: 'asc' }],
     });
 
-    const byDoc = new Map<string, typeof chunks>();
-    for (const c of chunks) {
-      const list = byDoc.get(c.documentId) || [];
-      list.push(c);
-      byDoc.set(c.documentId, list);
-    }
-
     let indexed = 0;
-    for (const [, docChunks] of byDoc) {
-      const doc = docChunks[0].document;
-      await this.indexChunks(docChunks, doc, doc.source, docChunks[0].language);
-      indexed += docChunks.length;
+    let cursor: string | undefined;
+    let page = chunks;
+    while (page.length) {
+      const byDoc = new Map<string, typeof page>();
+      for (const c of page) {
+        const list = byDoc.get(c.documentId) || [];
+        list.push(c);
+        byDoc.set(c.documentId, list);
+      }
+
+      for (const [, docChunks] of byDoc) {
+        const doc = docChunks[0].document;
+        await this.indexChunks(docChunks, doc, doc.source, docChunks[0].language);
+        indexed += docChunks.length;
+      }
+
+      cursor = page[page.length - 1].id;
+      page = await this.prisma.knowledgeChunk.findMany({
+        where: {
+          approved: true,
+          document: { source: { status: 'VERIFIED' } },
+        },
+        cursor: { id: cursor },
+        skip: 1,
+        take: Math.max(1, limit),
+        include: { document: { include: { source: true } } },
+        orderBy: [{ id: 'asc' }],
+      });
     }
     return { indexed };
   }
@@ -176,14 +197,14 @@ export class IngestionService {
   private async indexChunks(
     chunks: Array<{ id: string; text: string; chunkIndex: number; pageNumber?: number | null; language: string }>,
     document: { id: string; title: string; visibility: string },
-    source: { id: string; status: string },
+    source: { id: string; status: string; ownerDept?: string | null },
     language: string,
   ) {
     if (!this.qdrant.isEnabled() || !chunks.length) return;
 
     const vectors = await this.embeddings.embed(chunks.map((c) => c.text));
     const points = chunks.map((chunk, i) => ({
-      id: chunk.id,
+      id: vectorPointId(chunk.id),
       vector: vectors[i],
       payload: {
         chunkId: chunk.id,
@@ -193,6 +214,7 @@ export class IngestionService {
         language,
         visibility: document.visibility,
         sourceStatus: source.status,
+        ownerDept: source.ownerDept ?? null,
         approved: true,
         chunkIndex: chunk.chunkIndex,
         pageNumber: chunk.pageNumber ?? null,
@@ -205,11 +227,12 @@ export class IngestionService {
       chunks.map((chunk) =>
         this.prisma.knowledgeChunk.update({
           where: { id: chunk.id },
-          data: { vectorId: chunk.id },
+          data: { vectorId: this.vectorPointId(chunk.id) },
         }),
       ),
     );
   }
+
 
   private async extractText(buffer: Buffer, mime: string, fileName: string): Promise<string> {
     const lower = fileName.toLowerCase();

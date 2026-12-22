@@ -46,8 +46,8 @@ export class AuthController {
         'Public registration is disabled. Ask an administrator to provision your account, or use SSO.',
       );
     }
-    const role = dto.role === 'ADMIN' ? 'STAFF' : dto.role;
-    return this.auth.register({ ...dto, role });
+    // Public self-registration must never grant privileged roles.
+    return this.auth.register({ ...dto, role: 'STAFF' });
   }
 
   @Post('provision')

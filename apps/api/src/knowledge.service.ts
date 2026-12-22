@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
 import { IngestionService } from './ingestion.service';
+import { assertIndependentReview } from './knowledge-review.policy';
 
 @Injectable()
 export class KnowledgeService {
@@ -95,44 +96,47 @@ export class KnowledgeService {
   ) {
     const entry = await this.prisma.knowledgeEntry.findUnique({ where: { id: entryId } });
     if (!entry) throw new NotFoundException('Knowledge entry not found');
-    if (entry.status !== 'IN_REVIEW' && entry.status !== 'DRAFT') {
-      throw new BadRequestException('Entry is not in a reviewable state');
-    }
+    assertIndependentReview(entry, reviewerRef);
 
-    await this.prisma.review.create({
-      data: {
-        knowledgeEntryId: entryId,
-        reviewerRef,
-        decision,
-        comments,
-      },
+    const nextStatus =
+      decision === 'APPROVE' ? 'APPROVED' :
+      decision === 'REJECT' ? 'REJECTED' : 'DRAFT';
+
+    return this.prisma.$transaction(async (tx) => {
+      // Conditional update prevents two reviewers from deciding the same pending version.
+      const changed = await tx.knowledgeEntry.updateMany({
+        where: { id: entryId, status: 'IN_REVIEW', NOT: { createdBy: reviewerRef } },
+        data: {
+          status: nextStatus,
+          reviewedBy: reviewerRef,
+          approvedAt: decision === 'APPROVE' ? new Date() : null,
+        },
+      });
+      if (changed.count !== 1) {
+        throw new BadRequestException('Entry is no longer available for review');
+      }
+
+      await tx.review.create({
+        data: {
+          knowledgeEntryId: entryId,
+          reviewerRef,
+          decision,
+          comments,
+        },
+      });
+
+      await tx.auditEvent.create({
+        data: {
+          actorRef: reviewerRef,
+          action: `KNOWLEDGE_${decision}`,
+          resource: 'KnowledgeEntry',
+          resourceId: entryId,
+          metadata: { comments },
+        },
+      });
+
+      return tx.knowledgeEntry.findUniqueOrThrow({ where: { id: entryId } });
     });
-
-    let nextStatus: 'APPROVED' | 'REJECTED' | 'DRAFT' | 'IN_REVIEW' = entry.status as any;
-    if (decision === 'APPROVE') nextStatus = 'APPROVED';
-    if (decision === 'REJECT') nextStatus = 'REJECTED';
-    if (decision === 'REQUEST_CHANGES') nextStatus = 'DRAFT';
-
-    const updated = await this.prisma.knowledgeEntry.update({
-      where: { id: entryId },
-      data: {
-        status: nextStatus,
-        reviewedBy: reviewerRef,
-        approvedAt: decision === 'APPROVE' ? new Date() : entry.approvedAt,
-      },
-    });
-
-    await this.prisma.auditEvent.create({
-      data: {
-        actorRef: reviewerRef,
-        action: `KNOWLEDGE_${decision}`,
-        resource: 'KnowledgeEntry',
-        resourceId: entryId,
-        metadata: { comments },
-      },
-    });
-
-    return updated;
   }
 
   async publish(entryId: string, publisherRef: string) {
